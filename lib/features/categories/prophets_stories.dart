@@ -1,3 +1,4 @@
+import 'package:eghtanem_app/core/utilities/open_link.dart';
 import 'package:eghtanem_app/widgets/back_button.dart';
 
 import 'package:flutter/material.dart';
@@ -216,12 +217,7 @@ class ProphetsStoriesState extends State<ProphetsStories> {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text('قصص الأنبياء', style: AppTextStyles.headingsH1),
-        leading: const SizedBox(width: 0.0),
-        actions: [
-          const Row(
-            children: [CustomBackButton()],
-          ),
-        ],
+        leading: const CustomBackButton(),
       ),
       body: Directionality(
         textDirection: TextDirection.rtl,
@@ -259,25 +255,5 @@ class ProphetsStoriesState extends State<ProphetsStories> {
     );
   }
 
-  void _launchVideo(String url) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            iconTheme: const IconThemeData(color: Colors.white),
-          ),
-          body: Center(
-            child: Text(
-              'افتح الرابط في متصفحك:\n$url',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.headingsH6,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  void _launchVideo(String url) => openExternalLink(context, url);
 }
