@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/privacy-policy.html"
+        ],
+        "createdAt": "2026-12-11T13:02:04.392Z",
+        "reason": "Brand reading-paper colour #F5F3EE (AppColors.paper) used across the app; palette is a confirmed brand commitment in PRODUCT.md"
+      }
+    ]
+  }
+}
