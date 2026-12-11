@@ -7,7 +7,7 @@ import 'package:eghtanem_app/core/theme/app_colors.dart';
 import 'package:eghtanem_app/core/theme/app_text_styles.dart';
 import 'package:eghtanem_app/features/hadith/presentation/cubit/hadith_cubit.dart';
 import 'package:eghtanem_app/features/hadith/presentation/cubit/hadith_state.dart';
-import 'package:eghtanem_app/features/hadith/presentation/widgets/toggle_hadith_like.dart';
+import 'package:eghtanem_app/features/hadith/presentation/widgets/hadith_card.dart';
 
 /// Liked hadiths, read from the same [HadithCubit] as the hadith list so the
 /// two screens can never disagree about what is liked.
@@ -48,45 +48,7 @@ class LikedHadiths extends StatelessWidget {
             itemCount: hadiths.length,
             itemBuilder: (context, index) {
               final hadith = hadiths[index];
-              return Card(
-                color: const Color(0XFF171715),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                margin: EdgeInsets.symmetric(vertical: 8.h),
-                child: Padding(
-                  padding: EdgeInsets.all(16.h),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            // Every hadith listed here is liked.
-                            tooltip: 'إزالة من المفضلة',
-                            icon: const Icon(Icons.favorite, color: Colors.red),
-                            onPressed: () => toggleHadithLikeWithFeedback(
-                                context, hadith.number),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        hadith.hadith,
-                        textDirection: TextDirection.rtl,
-                        style: AppTextStyles.headingsH4HigherHeight,
-                      ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        hadith.description,
-                        textDirection: TextDirection.rtl,
-                        style: AppTextStyles.headingsH5HigherHeight,
-                      ),
-                    ],
-                  ),
-                ),
-              );
+              return HadithCard(hadith: hadith, isLiked: true);
             },
           );
         },
