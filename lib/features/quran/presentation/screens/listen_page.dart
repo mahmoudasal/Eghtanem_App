@@ -1,3 +1,4 @@
+import 'package:eghtanem_app/core/utilities/logger.dart';
 import 'dart:async';
 
 import 'package:eghtanem_app/widgets/back_button.dart';
@@ -71,15 +72,14 @@ class TelawahState extends State<Telawah> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Failed to play Surah $surahNumber: $e';
+          _errorMessage = 'تعذّر تشغيل السورة. تحقّق من اتصالك بالإنترنت.';
         });
+        AppLogger.e('Failed to play surah $surahNumber', e);
         scaffoldMessenger.showSnackBar(
           SnackBar(
             content: Text(_errorMessage!),
-            backgroundColor: Colors.red,
             action: SnackBarAction(
-              label: 'Retry',
-              textColor: Colors.white,
+              label: 'إعادة المحاولة',
               onPressed: () => _playPauseSurah(surahNumber),
             ),
           ),
@@ -314,6 +314,7 @@ class TelawahState extends State<Telawah> {
           Row(
             children: [
               IconButton(
+                tooltip: 'السورة السابقة',
                 icon: const Icon(
                   Icons.skip_previous,
                   color: Colors.white,
@@ -321,6 +322,7 @@ class TelawahState extends State<Telawah> {
                 onPressed: _playPreviousSurah,
               ),
               IconButton(
+                tooltip: _isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
                 icon: Icon(
                   _isPlaying ? Icons.pause : Icons.play_arrow,
                   color: Colors.white,
@@ -332,6 +334,7 @@ class TelawahState extends State<Telawah> {
                 },
               ),
               IconButton(
+                tooltip: 'السورة التالية',
                 icon: const Icon(
                   Icons.skip_next,
                   color: Colors.white,
@@ -399,12 +402,7 @@ class TelawahState extends State<Telawah> {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text(widget.title, style: AppTextStyles.headingsH4),
-        leading: const SizedBox(width: 0.0),
-        actions: [
-          Row(
-            children: [const CustomBackButton()],
-          ),
-        ],
+        leading: const CustomBackButton(),
       ),
       body: Stack(
         children: [

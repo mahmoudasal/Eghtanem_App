@@ -73,7 +73,7 @@ class _AzkarCounterState extends State<AzkarCounter> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F3EE),
+        backgroundColor: AppColors.paper,
         appBar: PreferredSize(
           preferredSize: Size.fromHeight(70.h),
           child: Container(
@@ -258,71 +258,80 @@ class _AzkarCounterState extends State<AzkarCounter> {
                             ),
                           ],
                         ),
-                        child: ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              counter.reset();
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primary0,
-                            shape: const CircleBorder(),
-                            padding: EdgeInsets.all(16.w),
-                            elevation: 0,
-                          ),
-                          child: Icon(
-                            Icons.refresh,
-                            color: AppColors.primary0,
-                            size: 24.sp,
+                        child: Tooltip(
+                          message: 'إعادة العداد',
+                          child: ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                counter.reset();
+                              });
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.primary0,
+                              shape: const CircleBorder(),
+                              padding: EdgeInsets.all(16.w),
+                              elevation: 0,
+                            ),
+                            child: Icon(
+                              Icons.refresh,
+                              color: AppColors.primary0,
+                              size: 24.sp,
+                            ),
                           ),
                         ),
                       ),
                       // Main counter button
-                      GestureDetector(
-                        onTap: _incrementCounter,
-                        child: Container(
-                          width: 120.w,
-                          height: 120.w,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                AppColors.primary0,
-                                AppColors.primary0.withValues(alpha: 0.9),
-                                AppColors.primary1.withValues(alpha: 0.3),
+                      Semantics(
+                        button: true,
+                        onTapHint: 'تسبيحة',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _incrementCounter,
+                          child: Container(
+                            width: 120.w,
+                            height: 120.w,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  AppColors.primary0,
+                                  AppColors.primary0.withValues(alpha: 0.9),
+                                  AppColors.primary1.withValues(alpha: 0.3),
+                                ],
+                              ),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      AppColors.primary0.withValues(alpha: 0.4),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                                BoxShadow(
+                                  color:
+                                      AppColors.primary0.withValues(alpha: 0.2),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
                               ],
                             ),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    AppColors.primary0.withValues(alpha: 0.4),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                              BoxShadow(
-                                color:
-                                    AppColors.primary0.withValues(alpha: 0.2),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Text(
-                              'سبح',
-                              style: AppTextStyles.headingsH4.copyWith(
-                                color: Colors.white,
-                                fontSize: 18.sp,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    offset: const Offset(0, 2),
-                                    blurRadius: 4,
-                                  ),
-                                ],
+                            child: Center(
+                              child: Text(
+                                'سبح',
+                                style: AppTextStyles.headingsH4.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 18.sp,
+                                  shadows: [
+                                    Shadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.3),
+                                      offset: const Offset(0, 2),
+                                      blurRadius: 4,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -340,25 +349,28 @@ class _AzkarCounterState extends State<AzkarCounter> {
                             ),
                           ],
                         ),
-                        child: ElevatedButton(
-                          onPressed: counter.count > 0
-                              ? () {
-                                  setState(() {
-                                    counter.decrement();
-                                  });
-                                }
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primary0,
-                            shape: const CircleBorder(),
-                            padding: EdgeInsets.all(16.w),
-                            elevation: 0,
-                          ),
-                          child: Icon(
-                            Icons.remove,
-                            color: AppColors.primary0,
-                            size: 24.sp,
+                        child: Tooltip(
+                          message: 'إنقاص العدد',
+                          child: ElevatedButton(
+                            onPressed: counter.count > 0
+                                ? () {
+                                    setState(() {
+                                      counter.decrement();
+                                    });
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.primary0,
+                              shape: const CircleBorder(),
+                              padding: EdgeInsets.all(16.w),
+                              elevation: 0,
+                            ),
+                            child: Icon(
+                              Icons.remove,
+                              color: AppColors.primary0,
+                              size: 24.sp,
+                            ),
                           ),
                         ),
                       ),

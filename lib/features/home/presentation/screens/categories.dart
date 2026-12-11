@@ -32,17 +32,13 @@ class CategoriesPage extends StatelessWidget {
         automaticallyImplyLeading: false, // Remove back arrow
       ),
       body: GridView(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          // 2 columns on phones, 3-4 on tablets instead of 2 giant tiles.
+          maxCrossAxisExtent: 260,
           crossAxisSpacing: 9.w,
           mainAxisSpacing: 9.h,
-          crossAxisCount: 2,
         ),
         children: <Widget>[
-          CustomCard(
-            imagePath: 'assets/cards_photos/احاديث.webp',
-            cardName: 'أحاديث',
-            pageBuilder: () => const Hadith(),
-          ),
           CustomCard(
             imagePath: 'assets/cards_photos/المصحف.webp',
             cardName: 'قرآن كريم',
@@ -51,9 +47,9 @@ class CategoriesPage extends StatelessWidget {
             ),
           ),
           CustomCard(
-            imagePath: 'assets/cards_photos/السيره النبويه.webp',
-            cardName: 'السيرة النبوية',
-            pageBuilder: () => const PropheticBiography(),
+            imagePath: 'assets/cards_photos/احاديث.webp',
+            cardName: 'أحاديث',
+            pageBuilder: () => const Hadith(),
           ),
           CustomCard(
             imagePath: 'assets/cards_photos/عقيده.webp',
@@ -61,14 +57,19 @@ class CategoriesPage extends StatelessWidget {
             pageBuilder: () => const TafseerScreen(),
           ),
           CustomCard(
-            imagePath: 'assets/cards_photos/الأخلاق الإسلامية.webp',
-            cardName: 'قصص الانبياء',
-            pageBuilder: () => const ProphetsStories(),
+            imagePath: 'assets/cards_photos/السيره النبويه.webp',
+            cardName: 'السيرة النبوية',
+            pageBuilder: () => const PropheticBiography(),
           ),
           CustomCard(
             imagePath: 'assets/cards_photos/الأدعية والأذكار.webp',
             cardName: 'الأدعية والأذكار',
             pageBuilder: () => const SupplicationsRemembrances(),
+          ),
+          CustomCard(
+            imagePath: 'assets/cards_photos/الأخلاق الإسلامية.webp',
+            cardName: 'قصص الانبياء',
+            pageBuilder: () => const ProphetsStories(),
           ),
         ],
       ),

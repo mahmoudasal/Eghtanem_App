@@ -1,3 +1,4 @@
+import 'package:eghtanem_app/core/utilities/logger.dart';
 import 'dart:convert';
 import 'package:eghtanem_app/features/hadith/data/models/hadith_model.dart';
 import 'package:eghtanem_app/features/hadith/presentation/cubit/hadith_state.dart';
@@ -21,19 +22,23 @@ class HadithCubit extends Cubit<HadithState> {
   Future<void> _init() async {
     _prefs = await SharedPreferences.getInstance();
     await loadLikedHadiths();
-    await _loadAllFromAsset();
-    _emitNextPage();
+    if (await _loadAllFromAsset()) _emitNextPage();
   }
 
-  Future<void> _loadAllFromAsset() async {
+  /// Returns false (and emits [HadithError]) when loading fails, so callers
+  /// don't overwrite the error with an empty "loaded" page.
+  Future<bool> _loadAllFromAsset() async {
     emit(HadithLoading());
     try {
       final response =
           await rootBundle.loadString('assets/quran_metadata/ibn_maja.json');
       final data = json.decode(response) as List;
       _allHadiths = data.map((json) => Hadith.fromJson(json)).toList();
-    } catch (e) {
+      return true;
+    } catch (e, st) {
+      AppLogger.e('Failed to load hadiths', e, st);
       emit(HadithError(e.toString()));
+      return false;
     }
   }
 
@@ -55,8 +60,7 @@ class HadithCubit extends Cubit<HadithState> {
 
   Future<void> loadHadiths() async {
     _loadedCount = 0;
-    await _loadAllFromAsset();
-    _emitNextPage();
+    if (await _loadAllFromAsset()) _emitNextPage();
   }
 
   Future<void> loadLikedHadiths() async {
