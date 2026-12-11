@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -7,7 +9,7 @@ plugins {
 
 // Load keystore properties from a file that is NOT committed to version control.
 val keystorePropertiesFile = rootProject.file("key.properties")
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
@@ -15,15 +17,11 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.eghtanem.app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "29.0.14206865"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -58,6 +56,21 @@ android {
                 "proguard-rules.pro"
             )
         }
+    }
+}
+
+dependencies {
+    constraints {
+        // shared_preferences_android pulls DataStore 1.2.0, whose libdatastore_shared_counter.so
+        // has a RELRO segment that isn't 16 KB aligned (flagged on Android 16+). 1.3.0 fixes it.
+        implementation("androidx.datastore:datastore-core-android:1.3.0")
+        implementation("androidx.datastore:datastore-preferences-android:1.3.0")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
