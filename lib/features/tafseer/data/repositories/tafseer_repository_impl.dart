@@ -19,4 +19,3 @@ class TafseerRepositoryImpl implements TafseerRepository {
     return data.map((item) => Interpretation.fromJson(item)).toList();
   }
 }
-

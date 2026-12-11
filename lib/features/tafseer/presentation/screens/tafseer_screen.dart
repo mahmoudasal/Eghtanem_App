@@ -93,9 +93,21 @@ extension BottomSheetExtension on TafseerCubit {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.primary1,
-      builder: (_) => TafseerBottomSheet(
-        suraName: Constants.suraNames[suraIndex],
-        interpretations: suraInterpretations,
+      // Let the sheet grow past half the screen as the user scrolls.
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.55,
+        minChildSize: 0.35,
+        maxChildSize: 0.95,
+        snap: true,
+        snapSizes: const [0.55],
+        builder: (context, scrollController) => TafseerBottomSheet(
+          suraName: Constants.suraNames[suraIndex],
+          interpretations: suraInterpretations,
+          scrollController: scrollController,
+        ),
       ),
     );
   }
