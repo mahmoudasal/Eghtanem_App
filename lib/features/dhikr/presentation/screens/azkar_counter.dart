@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:eghtanem_app/core/theme/app_colors.dart';
@@ -20,6 +21,16 @@ class _AzkarCounterState extends State<AzkarCounter> {
   int currentDhikrIndex = 0;
   late Counter counter;
   late PageController pageController;
+
+  /// True between reaching the required count and moving to the next zikr,
+  /// so extra taps in that moment are not counted.
+  bool _advancing = false;
+
+  /// Lets the user see the completed count before the next zikr slides in.
+  static const _advanceDelay = Duration(milliseconds: 400);
+
+  bool get _isLastDhikr =>
+      currentDhikrIndex >= widget.category.array.length - 1;
 
   @override
   void initState() {
@@ -61,10 +72,47 @@ class _AzkarCounterState extends State<AzkarCounter> {
   }
 
   void _incrementCounter() {
-    setState(() {
-      counter.increment();
+    final required = widget.category.array[currentDhikrIndex].count;
+    if (_advancing || counter.count >= required) return;
+
+    setState(() => counter.increment());
+    if (counter.count < required) {
+      HapticFeedback.selectionClick();
+      return;
+    }
+
+    // Required count reached: move on to the next zikr automatically.
+    HapticFeedback.mediumImpact();
+    if (_isLastDhikr) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أتممت الأذكار، تقبّل الله')),
+      );
+      return;
+    }
+    _advancing = true;
+    final completedIndex = currentDhikrIndex;
+    Future.delayed(_advanceDelay, () {
+      if (!mounted) return;
+      _advancing = false;
+      // Skip if the user already navigated away during the delay.
+      if (currentDhikrIndex == completedIndex) _nextDhikr();
     });
   }
+
+  /// Shared look for the previous/next buttons; the disabled state stays
+  /// readable on the light paper (the dark theme's default disabled colours
+  /// vanish here).
+  ButtonStyle get _navButtonStyle => ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary0,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: AppColors.primary0.withValues(alpha: 0.15),
+        disabledForegroundColor: AppColors.goldOnPaper,
+        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        elevation: 0,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +193,9 @@ class _AzkarCounterState extends State<AzkarCounter> {
                 itemCount: widget.category.array.length,
                 itemBuilder: (context, index) {
                   return Container(
-                    margin: EdgeInsets.all(20.w),
-                    padding: EdgeInsets.all(24.w),
+                    margin: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 8.h),
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
@@ -175,16 +224,27 @@ class _AzkarCounterState extends State<AzkarCounter> {
                         ),
                       ],
                     ),
-                    child: Center(
-                      child: Text(
-                        widget.category.array[index].text,
-                        style: AppTextStyles.headingsH4.copyWith(
-                          fontSize: 18.sp,
-                          height: 1.8,
-                          color: AppColors.textPrimary,
+                    // Short azkar stay centred; long ones (e.g. Ayat al-Kursi)
+                    // scroll inside the card instead of being cut off.
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Scrollbar(
+                        child: SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight),
+                            child: Center(
+                              child: Text(
+                                widget.category.array[index].text,
+                                style: AppTextStyles.headingsH4.copyWith(
+                                  fontSize: 18.sp,
+                                  height: 1.8,
+                                  color: AppColors.textPrimary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
                         ),
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
                       ),
                     ),
                   );
@@ -194,8 +254,8 @@ class _AzkarCounterState extends State<AzkarCounter> {
 
             // Counter section
             Container(
-              margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
-              padding: EdgeInsets.all(24.w),
+              margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
+              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -232,15 +292,15 @@ class _AzkarCounterState extends State<AzkarCounter> {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  SizedBox(height: 16.h),
+                  SizedBox(height: 4.h),
                   Text(
                     '${counter.count}',
                     style: AppTextStyles.headingsH1.copyWith(
-                      fontSize: 48.sp,
+                      fontSize: 40.sp,
                       color: AppColors.primary0,
                     ),
                   ),
-                  SizedBox(height: 16.h),
+                  SizedBox(height: 8.h),
 
                   // Counter buttons
                   Row(
@@ -289,8 +349,8 @@ class _AzkarCounterState extends State<AzkarCounter> {
                           behavior: HitTestBehavior.opaque,
                           onTap: _incrementCounter,
                           child: Container(
-                            width: 120.w,
-                            height: 120.w,
+                            width: 100.w,
+                            height: 100.w,
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
@@ -386,30 +446,28 @@ class _AzkarCounterState extends State<AzkarCounter> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12.r),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary0.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: ElevatedButton.icon(
-                      onPressed: currentDhikrIndex > 0 ? _previousDhikr : null,
-                      icon: const Icon(Icons.arrow_back_ios),
-                      label: const Text('السابق'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary0,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 20.w, vertical: 12.h),
-                        shape: RoundedRectangleBorder(
+                  // Scales down instead of overflowing at large text sizes.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12.r),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary0.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        elevation: 0,
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              currentDhikrIndex > 0 ? _previousDhikr : null,
+                          icon: const Icon(Icons.arrow_back_ios),
+                          label: const Text('السابق'),
+                          style: _navButtonStyle,
+                        ),
                       ),
                     ),
                   ),
@@ -420,33 +478,30 @@ class _AzkarCounterState extends State<AzkarCounter> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12.r),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary0.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
+                  // Scales down instead of overflowing at large text sizes.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12.r),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary0.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: ElevatedButton.icon(
-                      onPressed:
-                          currentDhikrIndex < widget.category.array.length - 1
+                        child: ElevatedButton.icon(
+                          onPressed: currentDhikrIndex <
+                                  widget.category.array.length - 1
                               ? _nextDhikr
                               : null,
-                      icon: const Icon(Icons.arrow_forward_ios),
-                      label: const Text('التالي'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary0,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 20.w, vertical: 12.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
+                          icon: const Icon(Icons.arrow_forward_ios),
+                          label: const Text('التالي'),
+                          style: _navButtonStyle,
                         ),
-                        elevation: 0,
                       ),
                     ),
                   ),
@@ -454,7 +509,7 @@ class _AzkarCounterState extends State<AzkarCounter> {
               ),
             ),
 
-            SizedBox(height: 20.h),
+            SizedBox(height: 12.h),
           ],
         ),
       ),
