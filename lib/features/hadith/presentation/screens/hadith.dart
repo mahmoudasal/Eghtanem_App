@@ -12,6 +12,8 @@ import 'package:shimmer/shimmer.dart';
 import 'package:eghtanem_app/core/theme/app_colors.dart';
 import 'package:eghtanem_app/core/theme/app_text_styles.dart';
 import 'package:eghtanem_app/features/hadith/presentation/screens/liked_hadith.dart';
+import 'package:eghtanem_app/features/hadith/presentation/widgets/toggle_hadith_like.dart';
+import 'package:eghtanem_app/widgets/custom_page_transition.dart';
 
 class Hadith extends StatelessWidget {
   const Hadith({super.key});
@@ -30,21 +32,14 @@ class _HadithView extends StatelessWidget {
 
   void _navigateToLikedHadiths(BuildContext context) {
     final cubit = context.read<HadithCubit>();
-    if (cubit.state is HadithLoaded) {
-      final state = cubit.state as HadithLoaded;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => BlocProvider.value(
-            value: cubit,
-            child: LikedHadiths(
-              likedHadiths: state.likedHadiths,
-              allHadiths: cubit.allHadiths,
-            ),
-          ),
-        ),
-      );
-    }
+    if (cubit.state is! HadithLoaded) return;
+    // Same cubit: both screens share one source of truth for likes.
+    Navigator.push(
+      context,
+      createRoute(
+        BlocProvider.value(value: cubit, child: const LikedHadiths()),
+      ),
+    );
   }
 
 //  Navigator.of(context).push(createRoute(pageBuilder()));
@@ -152,9 +147,8 @@ class _HadithView extends StatelessWidget {
                           isLiked ? Icons.favorite : Icons.favorite_border,
                           color: isLiked ? Colors.red : Colors.grey,
                         ),
-                        onPressed: () => context
-                            .read<HadithCubit>()
-                            .toggleLike(hadith.number),
+                        onPressed: () => toggleHadithLikeWithFeedback(
+                            context, hadith.number),
                       ),
                     ],
                   ),
