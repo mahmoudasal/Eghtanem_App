@@ -55,7 +55,7 @@ class LikedHadithsState extends State<LikedHadiths> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       backgroundColor: AppColors.primary1,
       appBar: AppBar(
         scrolledUnderElevation: 0.0,
@@ -65,8 +65,7 @@ class LikedHadithsState extends State<LikedHadiths> {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text("الأحاديث المفضلة", style: AppTextStyles.headingsH1),
-        leading: const SizedBox(width: 0.0),
-        actions: [const CustomBackButton()],
+        leading: const CustomBackButton(),
       ),
       body: Builder(
         builder: (context) {
@@ -82,7 +81,7 @@ class LikedHadithsState extends State<LikedHadiths> {
           }
 
           return ListView.builder(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 130.h),
+            padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
             itemCount: hadiths.length,
             itemBuilder: (context, index) {
               final hadith = hadiths[index];
@@ -101,6 +100,9 @@ class LikedHadithsState extends State<LikedHadiths> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton(
+                            tooltip: likedHadiths.contains(hadith.number)
+                                ? 'إزالة من المفضلة'
+                                : 'إضافة إلى المفضلة',
                             icon: Icon(
                               likedHadiths.contains(hadith.number)
                                   ? Icons.favorite

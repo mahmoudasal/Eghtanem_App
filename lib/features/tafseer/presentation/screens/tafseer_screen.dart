@@ -1,10 +1,12 @@
 // presentation/screens/tafseer/tafseer_screen.dart
+import 'package:eghtanem_app/widgets/error_state_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:eghtanem_app/core/constants/constant.dart';
 import 'package:eghtanem_app/core/theme/app_colors.dart';
+import 'package:eghtanem_app/core/theme/app_text_styles.dart';
 import 'package:eghtanem_app/injection.dart';
 import 'package:eghtanem_app/features/tafseer/presentation/cubit/tafseer_cubit.dart';
 import 'package:eghtanem_app/features/tafseer/presentation/widgets/surah_card.dart';
@@ -20,14 +22,16 @@ class TafseerScreen extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<TafseerCubit>(),
       child: Scaffold(
-        extendBodyBehindAppBar: true,
+        extendBodyBehindAppBar: false,
         backgroundColor: AppColors.primary1,
         appBar: AppBar(
           scrolledUnderElevation: 0.0,
           toolbarHeight: 100.h,
-          title: const Text("التفسير"),
-          leading: const SizedBox(),
-          actions: [const CustomBackButton()],
+          centerTitle: true,
+          backgroundColor: AppColors.primary1,
+          foregroundColor: Colors.white,
+          title: Text("التفسير", style: AppTextStyles.headingsH1),
+          leading: const CustomBackButton(),
         ),
         body: const TafseerGrid(),
       ),
@@ -49,7 +53,10 @@ class TafseerGrid extends StatelessWidget {
         }
 
         if (state is TafseerError) {
-          return Center(child: Text(state.message));
+          return ErrorStateView(
+            message: 'تعذّر تحميل التفسير.',
+            onRetry: cubit.loadInterpretations,
+          );
         }
 
         return GridView.builder(
@@ -58,7 +65,9 @@ class TafseerGrid extends StatelessWidget {
             crossAxisCount: 3,
             crossAxisSpacing: 10.w,
             mainAxisSpacing: 10.h,
-            childAspectRatio: 1.5,
+            // Fixed row height sized to the card's content (icon + name),
+            // instead of an aspect ratio that clipped it on narrow phones.
+            mainAxisExtent: 104.h,
           ),
           itemCount: Constants.suraNames.length,
           itemBuilder: (context, index) => SurahCard(

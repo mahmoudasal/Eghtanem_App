@@ -30,7 +30,7 @@ class SurahCard extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                const Color(0xFF2D2D2B),
+                AppColors.surfaceRaised,
                 const Color(0xFF252523),
               ],
             ),
@@ -56,6 +56,7 @@ class SurahCard extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 12.h),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               // Decorative icon
               Container(
@@ -80,10 +81,11 @@ class SurahCard extends StatelessWidget {
               ),
               SizedBox(height: 8.h),
               // Surah name
-              Text(
+              Flexible(
+                child: Text(
                 Constants.suraNames[suraIndex],
                 textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15.sp,
@@ -97,6 +99,7 @@ class SurahCard extends StatelessWidget {
                       blurRadius: 2,
                     ),
                   ],
+                ),
                 ),
               ),
             ],

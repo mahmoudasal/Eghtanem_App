@@ -1,4 +1,5 @@
 // Hadith.dart
+import 'package:eghtanem_app/widgets/error_state_view.dart';
 import 'package:eghtanem_app/widgets/back_button.dart';
 import 'package:eghtanem_app/injection.dart';
 import 'package:eghtanem_app/features/hadith/presentation/cubit/hadith_cubit.dart';
@@ -50,7 +51,7 @@ class _HadithView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       backgroundColor: AppColors.primary1,
       appBar: AppBar(
         scrolledUnderElevation: 0.0,
@@ -60,13 +61,13 @@ class _HadithView extends StatelessWidget {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text("الاحاديث", style: AppTextStyles.headingsH1),
-        leading: const SizedBox(width: 0.0),
+        leading: const CustomBackButton(),
         actions: [
           IconButton(
+            tooltip: 'الأحاديث المفضلة',
             icon: const Icon(Icons.favorite, color: Colors.red),
             onPressed: () => _navigateToLikedHadiths(context),
           ),
-          const Row(children: [CustomBackButton()]),
         ],
       ),
       body: BlocBuilder<HadithCubit, HadithState>(
@@ -75,11 +76,9 @@ class _HadithView extends StatelessWidget {
             return _buildShimmerLoading();
           }
           if (state is HadithError) {
-            return Center(
-              child: Text(
-                'Error: ${state.message}',
-                style: AppTextStyles.errorStyle,
-              ),
+            return ErrorStateView(
+              message: 'تعذّر تحميل الأحاديث.',
+              onRetry: () => context.read<HadithCubit>().loadHadiths(),
             );
           }
           if (state is HadithLoaded) {
@@ -93,7 +92,7 @@ class _HadithView extends StatelessWidget {
 
   Widget _buildShimmerLoading() {
     return ListView.builder(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 130.h),
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
       itemCount: 10,
       itemBuilder: (_, __) => Shimmer.fromColors(
         baseColor: Colors.grey[800]!,
@@ -121,7 +120,7 @@ class _HadithView extends StatelessWidget {
         return false;
       },
       child: ListView.builder(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 130.h),
+        padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
         itemCount: state.hadiths.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= state.hadiths.length) {
@@ -147,6 +146,8 @@ class _HadithView extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
+                        tooltip:
+                            isLiked ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
                         icon: Icon(
                           isLiked ? Icons.favorite : Icons.favorite_border,
                           color: isLiked ? Colors.red : Colors.grey,

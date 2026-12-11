@@ -1,4 +1,5 @@
 // supplications_remembrances.dart
+import 'package:eghtanem_app/widgets/error_state_view.dart';
 import 'package:eghtanem_app/injection.dart';
 import 'package:flutter/material.dart';
 import 'package:eghtanem_app/features/dhikr/presentation/screens/azkar_counter.dart';
@@ -31,7 +32,7 @@ class _SupplicationsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       backgroundColor: AppColors.primary1,
       appBar: AppBar(
         scrolledUnderElevation: 0.0,
@@ -41,10 +42,7 @@ class _SupplicationsView extends StatelessWidget {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text('الادعية و الاذكار', style: AppTextStyles.headingsH1),
-        leading: const SizedBox(width: 0.0),
-        actions: [
-          const CustomBackButton(),
-        ],
+        leading: const CustomBackButton(),
       ),
       body: BlocBuilder<DhikrCubit, DhikrState>(
         builder: (context, state) {
@@ -52,7 +50,10 @@ class _SupplicationsView extends StatelessWidget {
             return _buildShimmerLoading();
           }
           if (state is DhikrError) {
-            return Center(child: Text('Error: ${state.message}'));
+            return ErrorStateView(
+              message: 'تعذّر تحميل الأذكار.',
+              onRetry: () => context.read<DhikrCubit>().loadAdhkar(),
+            );
           }
           if (state is DhikrLoaded) {
             return _buildCategoryList(state.categories);
@@ -65,7 +66,7 @@ class _SupplicationsView extends StatelessWidget {
 
   Widget _buildShimmerLoading() {
     return ListView.builder(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 47.h),
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
       itemCount: 15,
       itemBuilder: (_, index) => Shimmer.fromColors(
           baseColor: Colors.grey[800]!,
@@ -83,7 +84,7 @@ class _SupplicationsView extends StatelessWidget {
 
   Widget _buildCategoryList(List<Category> categories) {
     return ListView.builder(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 47.h),
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
       itemCount: categories.length,
       itemBuilder: (context, index) {
         final category = categories[index];
