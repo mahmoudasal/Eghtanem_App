@@ -21,7 +21,7 @@ class SurahPage extends StatefulWidget {
 class SurahPageState extends State<SurahPage>
     with SingleTickerProviderStateMixin {
   bool _showPageStyle = true;
-  List<List<Verse>> _screenPages = [];
+  List<List<_VerseSlice>> _screenPages = [];
   (double, double, TextScaler)? _paginatedFor;
 
   static const double _maxReadingWidth = 720;
@@ -50,8 +50,12 @@ class SurahPageState extends State<SurahPage>
   }
 
   /// Splits the surah into screen pages by measuring the real rendered text
-  /// (same spans, width and system text scale as the page itself), so no
-  /// verse is ever clipped on a page that cannot scroll.
+  /// (same spans, width and system text scale as the page itself).
+  ///
+  /// Like a printed mushaf, every page is filled to the bottom: when the next
+  /// verse does not fit whole, as many of its words as fit end this page and
+  /// the rest continues on the next one. The verse marker appears only where
+  /// the verse actually ends.
   void _paginate({
     required double maxWidth,
     required double maxHeight,
@@ -63,10 +67,10 @@ class SurahPageState extends State<SurahPage>
       textAlign: TextAlign.justify,
       textScaler: textScaler,
     );
-    double heightOf(List<Verse> verses) {
+    double heightOf(List<_VerseSlice> slices) {
       // Same inherited base style the rendered Text.rich merges in.
-      painter.text = TextSpan(
-          style: baseStyle, children: _buildPageTextSpans(verses));
+      painter.text =
+          TextSpan(style: baseStyle, children: _buildPageTextSpans(slices));
       painter.layout(maxWidth: maxWidth);
       return painter.height;
     }
@@ -80,16 +84,40 @@ class SurahPageState extends State<SurahPage>
       basmalaHeight = painter.height + _basmalaGap;
     }
 
-    final pages = <List<Verse>>[];
-    var current = <Verse>[];
+    final pages = <List<_VerseSlice>>[];
+    var current = <_VerseSlice>[];
+    double pageLimit() => pages.isEmpty ? maxHeight - basmalaHeight : maxHeight;
+
     for (final verse in widget.surah.verses) {
-      final candidate = [...current, verse];
-      final pageHeight = pages.isEmpty ? maxHeight - basmalaHeight : maxHeight;
-      if (current.isNotEmpty && heightOf(candidate) > pageHeight) {
+      var words = verse.text.ar.split(' ');
+      while (words.isNotEmpty) {
+        final whole = _VerseSlice(verse, words.join(' '), isEnd: true);
+        if (heightOf([...current, whole]) <= pageLimit()) {
+          current.add(whole);
+          break;
+        }
+        // Largest prefix of the verse that still fits on this page.
+        var lo = 0, hi = words.length - 1;
+        while (lo < hi) {
+          final mid = (lo + hi + 1) ~/ 2;
+          final part = _VerseSlice(verse, words.take(mid).join(' '));
+          if (heightOf([...current, part]) <= pageLimit()) {
+            lo = mid;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        if (lo >= _minWordsPerSlice) {
+          current.add(_VerseSlice(verse, words.take(lo).join(' ')));
+          words = words.skip(lo).toList();
+        } else if (current.isEmpty) {
+          // Not even a few words fit an empty page (extreme text size):
+          // keep the verse whole; the page scrolls instead of clipping.
+          current.add(whole);
+          break;
+        }
         pages.add(current);
-        current = [verse];
-      } else {
-        current = candidate;
+        current = [];
       }
     }
     if (current.isNotEmpty) pages.add(current);
@@ -228,7 +256,9 @@ class SurahPageState extends State<SurahPage>
         // stretching lines across the whole screen.
         final pageWidth = math.min(constraints.maxWidth, _maxReadingWidth);
         final textWidth = pageWidth - 44.w;
-        final textHeight = constraints.maxHeight - 80.h - 30.h;
+        // Viewport minus the page's vertical padding (2 x 15h) and the
+        // slider that floats over the bottom (10 offset + its touch area).
+        final textHeight = constraints.maxHeight - 30.h - _sliderReserve;
         final layoutKey = (textWidth, textHeight, textScaler);
         if (_screenPages.isEmpty || layoutKey != _paginatedFor) {
           _paginate(
@@ -265,7 +295,7 @@ class SurahPageState extends State<SurahPage>
                 });
               },
               itemBuilder: (context, pageIndex) {
-                final verses = _screenPages[pageIndex];
+                final slices = _screenPages[pageIndex];
                 return Container(
                   alignment: Alignment.topCenter,
                   padding: EdgeInsets.symmetric(
@@ -290,7 +320,7 @@ class SurahPageState extends State<SurahPage>
                                 _buildBasmala(),
                               Text.rich(
                                 TextSpan(
-                                  children: _buildPageTextSpans(verses),
+                                  children: _buildPageTextSpans(slices),
                                 ),
                                 textDirection: TextDirection.rtl,
                                 textAlign: TextAlign.justify,
@@ -412,15 +442,21 @@ class SurahPageState extends State<SurahPage>
   // Helper method to get the actual Quran page number for a given screen page index
   int _getPageNumberForIndex(int index) {
     if (index >= 0 && index < _screenPages.length) {
-      final verses = _screenPages[index];
-      if (verses.isNotEmpty) {
-        return verses.first.page;
+      final slices = _screenPages[index];
+      if (slices.isNotEmpty) {
+        return slices.first.verse.page;
       }
     }
     return 1;
   }
 
   bool get _hasBasmala => widget.surah.showsBasmalaHeader;
+
+  /// A page never ends (or starts) with a lone stranded word.
+  static const int _minWordsPerSlice = 2;
+
+  /// Space the floating page slider covers at the bottom of the page.
+  double get _sliderReserve => 10 + 2 * 20.r;
 
   double get _basmalaGap => 12.h;
 
@@ -440,12 +476,12 @@ class SurahPageState extends State<SurahPage>
         ),
       );
 
-  List<TextSpan> _buildPageTextSpans(List<Verse> verses) {
+  List<TextSpan> _buildPageTextSpans(List<_VerseSlice> slices) {
     List<TextSpan> spans = [];
-    for (var verse in verses) {
+    for (final slice in slices) {
       spans.addAll([
         TextSpan(
-          text: '${verse.text.ar} ',
+          text: '${slice.text} ',
           style: TextStyle(
             fontSize: 22.sp,
             fontFamily: 'hafs',
@@ -455,14 +491,15 @@ class SurahPageState extends State<SurahPage>
             letterSpacing: 0.3,
           ),
         ),
-        TextSpan(
-          text: ' ﴿${convertToArabicNumeral(verse.number)}﴾ ',
-          style: TextStyle(
-            fontSize: 16.sp,
-            color: AppColors.goldOnPaper,
-            fontWeight: FontWeight.w600,
+        if (slice.isEnd)
+          TextSpan(
+            text: ' ﴿${convertToArabicNumeral(slice.verse.number)}﴾ ',
+            style: TextStyle(
+              fontSize: 16.sp,
+              color: AppColors.goldOnPaper,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
       ]);
     }
     return spans;
@@ -704,4 +741,15 @@ double _cos(double x) {
 // Helper function for sine
 double sin(double radians) {
   return cos(radians - 3.14159 / 2);
+}
+
+/// A verse, or the part of it that falls on one page.
+class _VerseSlice {
+  const _VerseSlice(this.verse, this.text, {this.isEnd = false});
+
+  final Verse verse;
+  final String text;
+
+  /// Whether the verse ends on this page (only then is its marker drawn).
+  final bool isEnd;
 }

@@ -63,13 +63,31 @@ void _expectVisiblePageFits(WidgetTester tester) {
       reason: 'verse text overflows the page and would be clipped');
 }
 
-/// The first page also carries the Basmala; if an oversized first verse
-/// cannot share it, the page must scroll rather than clip.
-void _expectVisiblePageReachable(WidgetTester tester) {
-  final page = _visiblePage(tester).position;
-  if (page.maxScrollExtent > 0) {
-    expect(page.physics, isNot(isA<NeverScrollableScrollPhysics>()));
-  }
+/// Plain text of the Quran body on the page currently on screen.
+String _visibleQuranText(WidgetTester tester) => tester
+    .widgetList<RichText>(find.descendant(
+      of: find.byType(SingleChildScrollView).hitTestable(),
+      matching: find.byType(RichText),
+    ))
+    .map((r) => r.text.toPlainText())
+    .firstWhere((t) => t.contains(_phrase));
+
+/// Unused space below the text on the page currently on screen.
+double _visibleGap(WidgetTester tester) =>
+    _visiblePage(tester).position.viewportDimension -
+    tester
+        .getSize(find
+            .descendant(
+              of: find.byType(SingleChildScrollView).hitTestable(),
+              matching: find.byType(Column),
+            )
+            .first)
+        .height;
+
+Future<void> _nextPage(WidgetTester tester) async {
+  // Next page in RTL is a drag towards the right, like a mushaf.
+  await tester.drag(find.byType(PageView), const Offset(600, 0));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -80,30 +98,50 @@ void main() {
     testWidgets('pages never clip verses at text scale $scale',
         (tester) async {
       await _pumpAt(tester, scale);
-      _expectVisiblePageReachable(tester);
-      expect(find.textContaining('١', findRichText: true), findsWidgets);
+      _expectVisiblePageFits(tester);
 
       // The Quran text itself must follow the system text size.
       final quranText = tester.widget<RichText>(find.byWidgetPredicate((w) =>
           w is RichText && w.text.toPlainText().contains(_phrase)).first);
       expect(quranText.textScaler, TextScaler.linear(scale));
 
-      // Next page in RTL is a drag towards the right, like a mushaf.
-      await tester.drag(find.byType(PageView), const Offset(600, 0));
-      await tester.pumpAndSettle();
+      await _nextPage(tester);
       _expectVisiblePageFits(tester);
     });
   }
 
-  testWidgets('a verse taller than the screen can be scrolled, not clipped',
+  // Regression: pages held whole verses only, so a long next verse left the
+  // bottom third of the page empty. Pages now fill like a printed mushaf.
+  testWidgets('pages are filled to the bottom, splitting a verse if needed',
       (tester) async {
-    await _pumpAt(tester, 2.0,
-        surah: _surah(verses: 2, phrasesPerVerse: 60));
-    final page = tester
-        .stateList<ScrollableState>(find.byType(Scrollable))
-        .firstWhere((s) => s.position.axis == Axis.vertical);
-    expect(page.position.maxScrollExtent, greaterThan(0));
-    expect(page.position.physics, isNot(isA<NeverScrollableScrollPhysics>()));
+    await _pumpAt(tester, 1.0, surah: _surah(verses: 40, phrasesPerVerse: 9));
+    final lineHeight = 22 * 1.8 * 1.2; // max body line incl. scale-up cap
+    expect(_visibleGap(tester), lessThan(lineHeight * 1.5),
+        reason: 'page 1 leaves a large empty area at the bottom');
+    await _nextPage(tester);
+    expect(_visibleGap(tester), lessThan(lineHeight * 1.5));
+  });
+
+  testWidgets('a verse split across pages is marked only where it ends',
+      (tester) async {
+    // Verse 1 is far longer than a page.
+    await _pumpAt(tester, 1.0,
+        surah: _surah(verses: 2, phrasesPerVerse: 80));
+    final markerOne = '﴿١﴾';
+
+    _expectVisiblePageFits(tester);
+    expect(_visibleQuranText(tester), isNot(contains(markerOne)),
+        reason: 'verse 1 continues on the next page');
+
+    var markersSeen = 0;
+    for (var i = 0; i < 10; i++) {
+      await _nextPage(tester);
+      _expectVisiblePageFits(tester);
+      final text = _visibleQuranText(tester);
+      markersSeen += markerOne.allMatches(text).length;
+      if (text.contains('﴿٢﴾')) break;
+    }
+    expect(markersSeen, 1);
   });
 
   // Regression: surahs opened straight on their first verse without the
