@@ -1,12 +1,8 @@
-import 'dart:ui' as ui;
-import 'package:asset_cache/asset_cache.dart';
+import 'package:eghtanem_app/core/theme/app_colors.dart';
 import 'package:eghtanem_app/core/theme/app_text_styles.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../widgets/custom_page_transition.dart';
-
-final imageAssets = ImageAssetCache(basePath: '');
 
 class CustomCard extends StatelessWidget {
   final String imagePath;
@@ -19,17 +15,6 @@ class CustomCard extends StatelessWidget {
     required this.cardName,
     required this.pageBuilder,
   });
-
-  Future<ui.Image> _loadImage(String path) async {
-    try {
-      return await imageAssets.load(path);
-    } catch (e) {
-      if (kDebugMode) {
-        print("Error loading image: $e");
-      }
-      rethrow;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,47 +33,24 @@ class CustomCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            FutureBuilder<ui.Image>(
-              future: _loadImage(imagePath),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                  );
-                } else if (snapshot.hasError) {
-                  return Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: Icon(Icons.error),
-                    ),
-                  );
-                } else if (snapshot.hasData) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage(imagePath),
-                        fit: BoxFit.fill,
-                      ),
-                    ),
-                  );
-                } else {
-                  return Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: Icon(Icons.error),
-                    ),
-                  );
-                }
-              },
+            // Decoded at the size it is shown (not the full source
+            // resolution), with the card colour as placeholder.
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) => Image.asset(
+                  imagePath,
+                  fit: BoxFit.cover,
+                  cacheWidth: (constraints.maxWidth *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                  frameBuilder: (context, child, frame, wasSync) =>
+                      wasSync || frame != null
+                          ? child
+                          : const ColoredBox(color: AppColors.surfaceRaised),
+                  errorBuilder: (context, error, stack) =>
+                      const ColoredBox(color: AppColors.surfaceRaised),
+                ),
+              ),
             ),
             Positioned.fill(
               child: Container(
@@ -105,18 +67,19 @@ class CustomCard extends StatelessWidget {
                 ),
               ),
             ),
-            Column(
-              children: [
-                SizedBox(
-                  height: 0.15.sh,
-                ),
-                SizedBox(
-                  width: 0.5.sw,
-                  child: Center(
-                    child: Text(cardName, style: AppTextStyles.headingsH3),
-                  ),
-                ),
-              ],
+            // Anchored to the bottom so the label grows upward with the
+            // system text size instead of overflowing a fixed offset.
+            PositionedDirectional(
+              start: 8.w,
+              end: 8.w,
+              bottom: 16.h,
+              child: Text(
+                cardName,
+                style: AppTextStyles.headingsH3,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),

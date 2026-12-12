@@ -9,6 +9,7 @@ class CustomBackButton extends StatelessWidget {
     return Row(
       children: [
         IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: SvgPicture.asset("assets/icons/BackButton.svg"),
           onPressed: () => Navigator.pop(context),
         ),

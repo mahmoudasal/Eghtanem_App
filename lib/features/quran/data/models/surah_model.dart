@@ -14,6 +14,10 @@ class Surah {
     required this.verses,
   });
 
+  /// Every surah opens with the Basmala except Al-Fatiha (where it is
+  /// verse 1 and already in [verses]) and At-Tawbah (which has none).
+  bool get showsBasmalaHeader => number != 1 && number != 9;
+
   factory Surah.fromJson(Map<String, dynamic> json) => _$SurahFromJson(json);
   Map<String, dynamic> toJson() => _$SurahToJson(this);
 }

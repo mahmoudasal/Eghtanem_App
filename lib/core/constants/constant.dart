@@ -1,4 +1,8 @@
 class Constants {
+  /// Basmala in the same Uthmani script as `quran.json` (Al-Fatiha 1:1),
+  /// shown as an uncounted header before every surah except 1 and 9.
+  static const String basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+
   static const List<String> suraNames = [
     "الفاتحة",
     "البقرة",

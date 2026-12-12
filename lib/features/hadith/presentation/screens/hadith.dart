@@ -1,4 +1,5 @@
 // Hadith.dart
+import 'package:eghtanem_app/widgets/error_state_view.dart';
 import 'package:eghtanem_app/widgets/back_button.dart';
 import 'package:eghtanem_app/injection.dart';
 import 'package:eghtanem_app/features/hadith/presentation/cubit/hadith_cubit.dart';
@@ -11,6 +12,8 @@ import 'package:shimmer/shimmer.dart';
 import 'package:eghtanem_app/core/theme/app_colors.dart';
 import 'package:eghtanem_app/core/theme/app_text_styles.dart';
 import 'package:eghtanem_app/features/hadith/presentation/screens/liked_hadith.dart';
+import 'package:eghtanem_app/features/hadith/presentation/widgets/hadith_card.dart';
+import 'package:eghtanem_app/widgets/custom_page_transition.dart';
 
 class Hadith extends StatelessWidget {
   const Hadith({super.key});
@@ -29,28 +32,21 @@ class _HadithView extends StatelessWidget {
 
   void _navigateToLikedHadiths(BuildContext context) {
     final cubit = context.read<HadithCubit>();
-    if (cubit.state is HadithLoaded) {
-      final state = cubit.state as HadithLoaded;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => BlocProvider.value(
-            value: cubit,
-            child: LikedHadiths(
-              likedHadiths: state.likedHadiths,
-              allHadiths: cubit.allHadiths,
-            ),
-          ),
-        ),
-      );
-    }
+    if (cubit.state is! HadithLoaded) return;
+    // Same cubit: both screens share one source of truth for likes.
+    Navigator.push(
+      context,
+      createRoute(
+        BlocProvider.value(value: cubit, child: const LikedHadiths()),
+      ),
+    );
   }
 
 //  Navigator.of(context).push(createRoute(pageBuilder()));
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       backgroundColor: AppColors.primary1,
       appBar: AppBar(
         scrolledUnderElevation: 0.0,
@@ -60,13 +56,13 @@ class _HadithView extends StatelessWidget {
         shadowColor: AppColors.primary1,
         foregroundColor: AppColors.primary1,
         title: Text("الاحاديث", style: AppTextStyles.headingsH1),
-        leading: const SizedBox(width: 0.0),
+        leading: const CustomBackButton(),
         actions: [
           IconButton(
+            tooltip: 'الأحاديث المفضلة',
             icon: const Icon(Icons.favorite, color: Colors.red),
             onPressed: () => _navigateToLikedHadiths(context),
           ),
-          const Row(children: [CustomBackButton()]),
         ],
       ),
       body: BlocBuilder<HadithCubit, HadithState>(
@@ -75,11 +71,9 @@ class _HadithView extends StatelessWidget {
             return _buildShimmerLoading();
           }
           if (state is HadithError) {
-            return Center(
-              child: Text(
-                'Error: ${state.message}',
-                style: AppTextStyles.errorStyle,
-              ),
+            return ErrorStateView(
+              message: 'تعذّر تحميل الأحاديث.',
+              onRetry: () => context.read<HadithCubit>().loadHadiths(),
             );
           }
           if (state is HadithLoaded) {
@@ -93,7 +87,7 @@ class _HadithView extends StatelessWidget {
 
   Widget _buildShimmerLoading() {
     return ListView.builder(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 130.h),
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
       itemCount: 10,
       itemBuilder: (_, __) => Shimmer.fromColors(
         baseColor: Colors.grey[800]!,
@@ -121,7 +115,7 @@ class _HadithView extends StatelessWidget {
         return false;
       },
       child: ListView.builder(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 130.h),
+        padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
         itemCount: state.hadiths.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= state.hadiths.length) {
@@ -132,45 +126,7 @@ class _HadithView extends StatelessWidget {
           }
           final hadith = state.hadiths[index];
           final isLiked = state.likedHadiths.contains(hadith.number);
-          return Card(
-            color: const Color(0XFF171715),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            margin: EdgeInsets.symmetric(vertical: 8.h),
-            child: Padding(
-              padding: EdgeInsets.all(16.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      IconButton(
-                        icon: Icon(
-                          isLiked ? Icons.favorite : Icons.favorite_border,
-                          color: isLiked ? Colors.red : Colors.grey,
-                        ),
-                        onPressed: () => context
-                            .read<HadithCubit>()
-                            .toggleLike(hadith.number),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10.h),
-                  Text(
-                      textDirection: TextDirection.rtl,
-                      hadith.hadith,
-                      style: AppTextStyles.headingsH4HigherHeight),
-                  SizedBox(height: 10.h),
-                  Text(
-                      textDirection: TextDirection.rtl,
-                      hadith.description,
-                      style: AppTextStyles.headingsH5HigherHeight),
-                ],
-              ),
-            ),
-          );
+          return HadithCard(hadith: hadith, isLiked: isLiked);
         },
       ),
     );

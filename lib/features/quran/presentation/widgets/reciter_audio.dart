@@ -1,3 +1,4 @@
+import 'package:eghtanem_app/core/utilities/logger.dart';
 import 'package:eghtanem_app/core/theme/app_text_styles.dart';
 import 'package:flutter/material.dart';
 
@@ -58,11 +59,11 @@ class _ReciterSurahsState extends State<ReciterSurahs> {
       // Check if the widget is still mounted before showing error
       if (!mounted) return;
 
-      // Show error message to user
+      AppLogger.e('Failed to load reciter surahs', e);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load surahs: $e'),
-          backgroundColor: Colors.red,
+        const SnackBar(
+          content: Text(
+              'تعذّر تحميل سور هذا القارئ. تحقّق من اتصالك بالإنترنت.'),
         ),
       );
     } finally {

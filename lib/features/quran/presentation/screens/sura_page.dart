@@ -1,8 +1,11 @@
 import 'package:eghtanem_app/widgets/back_button.dart';
 import 'package:eghtanem_app/core/theme/app_colors.dart';
+import 'package:eghtanem_app/core/constants/constant.dart';
 import 'package:eghtanem_app/core/utilities/string_utils.dart';
 
 import 'package:eghtanem_app/features/quran/data/models/surah_model.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -18,7 +21,10 @@ class SurahPage extends StatefulWidget {
 class SurahPageState extends State<SurahPage>
     with SingleTickerProviderStateMixin {
   bool _showPageStyle = true;
-  List<List<Verse>> _screenPages = [];
+  List<List<_VerseSlice>> _screenPages = [];
+  (double, double, TextScaler)? _paginatedFor;
+
+  static const double _maxReadingWidth = 720;
   late PageController _pageController;
   int _currentPageIndex = 0;
   late AnimationController _animationController;
@@ -43,49 +49,87 @@ class SurahPageState extends State<SurahPage>
     super.dispose();
   }
 
-  void _groupVersesByScreenHeight(double availableHeight) {
-    _screenPages = [];
-    List<Verse> currentPage = [];
-    double currentHeight = 0;
+  /// Splits the surah into screen pages by measuring the real rendered text
+  /// (same spans, width and system text scale as the page itself).
+  ///
+  /// Like a printed mushaf, every page is filled to the bottom: when the next
+  /// verse does not fit whole, as many of its words as fit end this page and
+  /// the rest continues on the next one. The verse marker appears only where
+  /// the verse actually ends.
+  void _paginate({
+    required double maxWidth,
+    required double maxHeight,
+    required TextScaler textScaler,
+    required TextStyle baseStyle,
+  }) {
+    final painter = TextPainter(
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.justify,
+      textScaler: textScaler,
+    );
+    double heightOf(List<_VerseSlice> slices) {
+      // Same inherited base style the rendered Text.rich merges in.
+      painter.text =
+          TextSpan(style: baseStyle, children: _buildPageTextSpans(slices));
+      painter.layout(maxWidth: maxWidth);
+      return painter.height;
+    }
 
-    // Calculate based on actual text styling
-    // fontSize: 22.sp, lineHeight: 1.8
-    const double baseLineHeight = 22 * 1.8; // 39.6
-    const double averageCharsPerLine =
-        68; // Characters per line in justified text
-    const double verseNumberSpace = 5; // Small space for verse number
+    // The first page also carries the Basmala header.
+    var basmalaHeight = 0.0;
+    if (widget.surah.showsBasmalaHeader) {
+      painter.text = TextSpan(
+          text: Constants.basmala, style: baseStyle.merge(_basmalaStyle));
+      painter.layout(maxWidth: maxWidth);
+      basmalaHeight = painter.height + _basmalaGap;
+    }
 
-    for (var verse in widget.surah.verses) {
-      // Estimate lines needed for this verse (text length + verse number chars)
-      final totalChars =
-          verse.text.ar.length + 8; // +8 for verse number display
-      final int estimatedLines =
-          (totalChars / averageCharsPerLine).ceil().clamp(1, 100);
-      final double verseHeight =
-          (baseLineHeight * estimatedLines) + verseNumberSpace;
+    final pages = <List<_VerseSlice>>[];
+    var current = <_VerseSlice>[];
+    double pageLimit() => pages.isEmpty ? maxHeight - basmalaHeight : maxHeight;
 
-      if (currentHeight + verseHeight > availableHeight &&
-          currentPage.isNotEmpty) {
-        // Current page is full, start a new page
-        _screenPages.add(List.from(currentPage));
-        currentPage = [verse];
-        currentHeight = verseHeight;
-      } else {
-        currentPage.add(verse);
-        currentHeight += verseHeight;
+    for (final verse in widget.surah.verses) {
+      var words = verse.text.ar.split(' ');
+      while (words.isNotEmpty) {
+        final whole = _VerseSlice(verse, words.join(' '), isEnd: true);
+        if (heightOf([...current, whole]) <= pageLimit()) {
+          current.add(whole);
+          break;
+        }
+        // Largest prefix of the verse that still fits on this page.
+        var lo = 0, hi = words.length - 1;
+        while (lo < hi) {
+          final mid = (lo + hi + 1) ~/ 2;
+          final part = _VerseSlice(verse, words.take(mid).join(' '));
+          if (heightOf([...current, part]) <= pageLimit()) {
+            lo = mid;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        if (lo >= _minWordsPerSlice) {
+          current.add(_VerseSlice(verse, words.take(lo).join(' ')));
+          words = words.skip(lo).toList();
+        } else if (current.isEmpty) {
+          // Not even a few words fit an empty page (extreme text size):
+          // keep the verse whole; the page scrolls instead of clipping.
+          current.add(whole);
+          break;
+        }
+        pages.add(current);
+        current = [];
       }
     }
+    if (current.isNotEmpty) pages.add(current);
+    painter.dispose();
 
-    // Add the last page if it has verses
-    if (currentPage.isNotEmpty) {
-      _screenPages.add(currentPage);
-    }
+    _screenPages = pages;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EE),
+      backgroundColor: AppColors.paper,
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(70.h),
         child: Container(
@@ -113,39 +157,12 @@ class SurahPageState extends State<SurahPage>
             centerTitle: true,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            leading: Container(
-              margin: EdgeInsets.all(8.w),
-              decoration: BoxDecoration(
-                color: AppColors.primary0.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: IconButton(
-                icon: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  transitionBuilder: (child, animation) {
-                    return RotationTransition(
-                      turns: animation,
-                      child: FadeTransition(opacity: animation, child: child),
-                    );
-                  },
-                  child: Icon(
-                    _showPageStyle
-                        ? Icons.view_list_rounded
-                        : Icons.menu_book_rounded,
-                    key: ValueKey(_showPageStyle),
-                    color: Colors.white,
-                    size: 24.sp,
-                  ),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _showPageStyle = !_showPageStyle;
-                    _screenPages = []; // Reset pages when toggling
-                    _animationController.reset();
-                    _animationController.forward();
-                  });
-                },
-              ),
+            // Room for the 48dp back button plus the same 8dp margin the
+            // view-toggle uses on the opposite side.
+            leadingWidth: 48 + 16.w + 8,
+            leading: Padding(
+              padding: EdgeInsets.all(8.w),
+              child: const CustomBackButton(),
             ),
             title: Column(
               children: [
@@ -178,12 +195,41 @@ class SurahPageState extends State<SurahPage>
             ),
             actions: [
               Container(
-                margin: EdgeInsets.only(right: 8.w),
+                margin: EdgeInsets.all(8.w),
                 decoration: BoxDecoration(
                   color: AppColors.primary0.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12.r),
                 ),
-                child: const CustomBackButton(),
+                child: IconButton(
+                  tooltip: _showPageStyle
+                      ? 'عرض الآيات كقائمة'
+                      : 'عرض كصفحات المصحف',
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, animation) {
+                      return RotationTransition(
+                        turns: animation,
+                        child: FadeTransition(opacity: animation, child: child),
+                      );
+                    },
+                    child: Icon(
+                      _showPageStyle
+                          ? Icons.view_list_rounded
+                          : Icons.menu_book_rounded,
+                      key: ValueKey(_showPageStyle),
+                      color: Colors.white,
+                      size: 24.sp,
+                    ),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _showPageStyle = !_showPageStyle;
+                      _screenPages = []; // Reset pages when toggling
+                      _animationController.reset();
+                      _animationController.forward();
+                    });
+                  },
+                ),
               ),
             ],
           ),
@@ -203,12 +249,30 @@ class SurahPageState extends State<SurahPage>
   Widget _buildPageView() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Calculate available height (total height - slider height ~80h)
-        final availableHeight = constraints.maxHeight - 80.h;
-
-        // Group verses by screen height if not already done
-        if (_screenPages.isEmpty) {
-          _groupVersesByScreenHeight(availableHeight);
+        final textScaler = MediaQuery.textScalerOf(context);
+        // Text area = viewport minus the page padding (22w x 15h) and the
+        // bottom slider (~80h).
+        // On tablets keep a comfortable reading measure instead of
+        // stretching lines across the whole screen.
+        final pageWidth = math.min(constraints.maxWidth, _maxReadingWidth);
+        final textWidth = pageWidth - 44.w;
+        // Viewport minus the page's vertical padding (2 x 15h) and the
+        // slider that floats over the bottom (10 offset + its touch area).
+        final textHeight = constraints.maxHeight - 30.h - _sliderReserve;
+        final layoutKey = (textWidth, textHeight, textScaler);
+        if (_screenPages.isEmpty || layoutKey != _paginatedFor) {
+          _paginate(
+            maxWidth: textWidth,
+            maxHeight: textHeight,
+            textScaler: textScaler,
+            baseStyle: DefaultTextStyle.of(context).style,
+          );
+          _paginatedFor = layoutKey;
+          // Re-pagination can shrink the page count; keep the slider valid.
+          _sliderValue = _sliderValue.clamp(
+            0,
+            (_screenPages.length - 1).clamp(0, double.infinity).toDouble(),
+          );
         }
 
         return Stack(
@@ -221,7 +285,7 @@ class SurahPageState extends State<SurahPage>
             ),
             // Main content
             PageView.builder(
-              reverse: true,
+              // No `reverse`: the app-wide RTL locale already orders pages like a mushaf.
               controller: _pageController,
               itemCount: _screenPages.length,
               onPageChanged: (index) {
@@ -231,21 +295,37 @@ class SurahPageState extends State<SurahPage>
                 });
               },
               itemBuilder: (context, pageIndex) {
-                final verses = _screenPages[pageIndex];
+                final slices = _screenPages[pageIndex];
                 return Container(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: 22.w, vertical: 15.h),
+                  alignment: Alignment.topCenter,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 22.w + (constraints.maxWidth - pageWidth) / 2,
+                    vertical: 15.h,
+                  ),
                   child: Column(
                     children: [
                       Expanded(
+                        // Pages are measured to fit, so this only scrolls
+                        // when a single verse is taller than the screen
+                        // (e.g. 2:282 at large text sizes).
                         child: SingleChildScrollView(
-                          physics: const NeverScrollableScrollPhysics(),
-                          child: RichText(
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.justify,
-                            text: TextSpan(
-                              children: _buildPageTextSpans(verses),
-                            ),
+                          physics: const ClampingScrollPhysics(),
+                          // Text.rich (unlike RichText) honours the system
+                          // text size, matching _paginate's measurement.
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (pageIndex == 0 &&
+                                  widget.surah.showsBasmalaHeader)
+                                _buildBasmala(),
+                              Text.rich(
+                                TextSpan(
+                                  children: _buildPageTextSpans(slices),
+                                ),
+                                textDirection: TextDirection.rtl,
+                                textAlign: TextAlign.justify,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -270,7 +350,7 @@ class SurahPageState extends State<SurahPage>
                         padding: EdgeInsets.symmetric(
                             horizontal: 24.w, vertical: 16.h),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2D2D2B),
+                          color: AppColors.surfaceRaised,
                           borderRadius: BorderRadius.circular(16.r),
                           boxShadow: [
                             BoxShadow(
@@ -362,20 +442,46 @@ class SurahPageState extends State<SurahPage>
   // Helper method to get the actual Quran page number for a given screen page index
   int _getPageNumberForIndex(int index) {
     if (index >= 0 && index < _screenPages.length) {
-      final verses = _screenPages[index];
-      if (verses.isNotEmpty) {
-        return verses.first.page;
+      final slices = _screenPages[index];
+      if (slices.isNotEmpty) {
+        return slices.first.verse.page;
       }
     }
     return 1;
   }
 
-  List<TextSpan> _buildPageTextSpans(List<Verse> verses) {
+  bool get _hasBasmala => widget.surah.showsBasmalaHeader;
+
+  /// A page never ends (or starts) with a lone stranded word.
+  static const int _minWordsPerSlice = 2;
+
+  /// Space the floating page slider covers at the bottom of the page.
+  double get _sliderReserve => 10 + 2 * 20.r;
+
+  double get _basmalaGap => 12.h;
+
+  TextStyle get _basmalaStyle => TextStyle(
+        fontSize: 24.sp,
+        fontFamily: 'hafs',
+        color: AppColors.textPrimary,
+        height: 1.8,
+      );
+
+  Widget _buildBasmala() => Padding(
+        padding: EdgeInsets.only(bottom: _basmalaGap),
+        child: Text(
+          Constants.basmala,
+          textAlign: TextAlign.center,
+          style: _basmalaStyle,
+        ),
+      );
+
+  List<TextSpan> _buildPageTextSpans(List<_VerseSlice> slices) {
     List<TextSpan> spans = [];
-    for (var verse in verses) {
+    for (final slice in slices) {
       spans.addAll([
         TextSpan(
-          text: '${verse.text.ar} ',
+          text: '${slice.text} ',
           style: TextStyle(
             fontSize: 22.sp,
             fontFamily: 'hafs',
@@ -385,14 +491,15 @@ class SurahPageState extends State<SurahPage>
             letterSpacing: 0.3,
           ),
         ),
-        TextSpan(
-          text: ' ﴿${convertToArabicNumeral(verse.number)}﴾ ',
-          style: TextStyle(
-            fontSize: 16.sp,
-            color: AppColors.primary0,
-            fontWeight: FontWeight.w600,
+        if (slice.isEnd)
+          TextSpan(
+            text: ' ﴿${convertToArabicNumeral(slice.verse.number)}﴾ ',
+            style: TextStyle(
+              fontSize: 16.sp,
+              color: AppColors.goldOnPaper,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
       ]);
     }
     return spans;
@@ -401,17 +508,22 @@ class SurahPageState extends State<SurahPage>
   Widget _buildVerseList() {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFFF5F3EE),
+        color: AppColors.paper,
       ),
       child: ListView.separated(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-        itemCount: widget.surah.verses.length,
+        itemCount: widget.surah.verses.length + (_hasBasmala ? 1 : 0),
         separatorBuilder: (context, index) => SizedBox(height: 16.h),
         itemBuilder: (context, index) {
+          if (_hasBasmala) {
+            if (index == 0) return _buildBasmala();
+            index -= 1;
+          }
           final verse = widget.surah.verses[index];
           return TweenAnimationBuilder<double>(
-            duration: Duration(milliseconds: 300 + (index * 50)),
+            // Stagger only the first screenful; later verses fade in at once.
+            duration: Duration(milliseconds: 300 + (index.clamp(0, 6) * 50)),
             tween: Tween(begin: 0.0, end: 1.0),
             builder: (context, value, child) {
               return Opacity(
@@ -474,7 +586,7 @@ class SurahPageState extends State<SurahPage>
                             'صفحة ${convertToArabicNumeral(verse.page)}',
                             style: TextStyle(
                               fontSize: 11.sp,
-                              color: AppColors.primary0,
+                              color: AppColors.goldOnPaper,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -629,4 +741,15 @@ double _cos(double x) {
 // Helper function for sine
 double sin(double radians) {
   return cos(radians - 3.14159 / 2);
+}
+
+/// A verse, or the part of it that falls on one page.
+class _VerseSlice {
+  const _VerseSlice(this.verse, this.text, {this.isEnd = false});
+
+  final Verse verse;
+  final String text;
+
+  /// Whether the verse ends on this page (only then is its marker drawn).
+  final bool isEnd;
 }
