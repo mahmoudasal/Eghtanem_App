@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.eghtanem.app"
+        applicationId = "com.eghtanem.quran"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
