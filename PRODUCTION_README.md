@@ -53,7 +53,7 @@ storeFile=keystore.jks
 
 #### Bundle Configuration
 Updated `ios/Runner/Info.plist` with:
-- Production bundle identifier: `com.eghtanem.app`
+- Production bundle identifier (Android applicationId): `com.eghtanem.quran` (`com.eghtanem.app` was taken on Google Play)
 - App display name: "Eghtanem"
 - Privacy permissions for camera, microphone, photo library
 - Background audio support
