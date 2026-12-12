@@ -37,6 +37,7 @@ For every later upload, bump `version:` in `pubspec.yaml` (the number after `+` 
 ## 4. Create the app in Play Console
 
 - App name: `Eghtanem - اغتنم` · Default language: Arabic · App · Free
+- Package name: `com.eghtanem.quran` (`com.eghtanem.app` is taken on Google Play; the package name can never change after the app is created)
 - Accept **Play App Signing** (Google holds the app signing key; you keep the upload key above).
 
 ## 5. App content (Policy → App content)
