@@ -93,3 +93,5 @@ firebase-debug.log
 
 # Coverage reports
 coverage/
+# Claude Code personal settings
+.claude/settings.local.json
